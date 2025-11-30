@@ -1,0 +1,96 @@
+@startuml Diagrama de Arquitectura - Sistema Paquexpress
+
+!theme plain
+skinparam componentStyle rectangle
+
+title Arquitectura del Sistema Paquexpress
+
+' ========== CAPAS ==========
+
+package "Capa de Presentación" #LightBlue {
+    component [Flutter App] as app {
+        [Screens] as screens
+        [Providers] as providers
+        [Services] as services
+        [Models] as models
+    }
+}
+
+package "Capa de Servicios Externos" #LightYellow {
+    cloud "OpenStreetMap" as osm {
+        [Tiles de Mapas]
+    }
+    cloud "OSRM" as osrm {
+        [API de Rutas]
+    }
+    cloud "Google Maps / Waze" as nav {
+        [Navegación GPS]
+    }
+}
+
+package "Capa de API" #LightGreen {
+    component [FastAPI Backend] as api {
+        [Auth Router] as auth
+        [Paquetes Router] as paq
+        [Security Module] as sec
+    }
+}
+
+package "Capa de Datos" #LightCoral {
+    database "MySQL 8.0" as db {
+        [agentes]
+        [sesiones]
+        [paquetes]
+        [entregas]
+    }
+}
+
+package "Dispositivo Móvil" #LightGray {
+    component [Hardware] as hw {
+        [Cámara]
+        [GPS]
+        [Almacenamiento]
+    }
+}
+
+' ========== CONEXIONES ==========
+
+screens --> providers : Estado
+providers --> services : Lógica
+services --> models : Datos
+
+services --> api : HTTP/REST
+services --> osm : Tiles
+services --> osrm : Rutas
+services --> nav : Deep Links
+
+api --> db : SQLAlchemy ORM
+auth --> sec : JWT/bcrypt
+
+app --> hw : Sensores
+
+' ========== FLUJO DE DATOS ==========
+
+note bottom of app
+  **Flutter App**
+  - Provider para estado global
+  - SharedPreferences para sesión
+  - http para llamadas API
+end note
+
+note bottom of api
+  **FastAPI**
+  - JWT para autenticación
+  - bcrypt para contraseñas
+  - Pydantic para validación
+  - SQLAlchemy para ORM
+end note
+
+note right of db
+  **MySQL**
+  - InnoDB engine
+  - UTF8MB4 charset
+  - Relaciones FK
+end note
+
+@enduml

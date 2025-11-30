@@ -1,0 +1,75 @@
+@startuml Diagrama de Secuencia - Proceso de Login
+
+!theme plain
+
+title Secuencia: Inicio de Sesión Seguro
+
+actor "Agente" as user
+participant "LoginScreen" as login
+participant "AuthProvider" as auth
+participant "ApiService" as api
+participant "FastAPI" as backend
+database "MySQL" as db
+
+== Proceso de Login ==
+
+user -> login : Ingresa credenciales
+activate login
+
+login -> auth : login(username, password)
+activate auth
+
+auth -> api : login(username, password)
+activate api
+
+api -> backend : POST /api/auth/login
+activate backend
+
+backend -> db : SELECT agente WHERE username
+activate db
+db --> backend : Agente encontrado
+deactivate db
+
+backend -> backend : verify_password(plain, hash)
+note right: bcrypt.checkpw()
+
+alt Contraseña válida
+    backend -> db : UPDATE sesiones SET activa=FALSE\nWHERE agente_id
+    activate db
+    db --> backend : OK
+    deactivate db
+    
+    backend -> backend : create_access_token()
+    note right: JWT con exp 8h
+    
+    backend -> db : INSERT INTO sesiones\n(token, ip, dispositivo, etc)
+    activate db
+    db --> backend : OK
+    deactivate db
+    
+    backend -> db : UPDATE agente\nSET ultimo_acceso=NOW()
+    activate db
+    db --> backend : OK
+    deactivate db
+    
+    backend --> api : TokenResponse\n{access_token, nombre, agente_id}
+    deactivate backend
+    
+    api --> auth : Response con token
+    deactivate api
+    
+    auth -> auth : Guardar en SharedPreferences
+    auth --> login : true (éxito)
+    deactivate auth
+    
+    login -> user : Navegar a HomeScreen
+    deactivate login
+    
+else Contraseña inválida
+    backend --> api : 401 Unauthorized
+    api --> auth : Exception
+    auth --> login : false (error)
+    login -> user : Mostrar error
+end
+
+@enduml

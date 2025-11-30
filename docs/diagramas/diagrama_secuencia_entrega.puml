@@ -1,0 +1,135 @@
+@startuml Diagrama de Secuencia - Proceso de Entrega
+
+!theme plain
+
+title Secuencia: Registro de Entrega de Paquete
+
+actor "Agente" as user
+participant "PaqueteDetailScreen" as detail
+participant "MapScreen" as map
+participant "CameraScreen" as camera
+participant "EntregaScreen" as entrega
+participant "PaquetesProvider" as provider
+participant "ApiService" as api
+participant "LocationService" as gps
+participant "CameraService" as cam
+participant "FastAPI" as backend
+database "MySQL" as db
+
+== 1. Iniciar Ruta ==
+
+user -> detail : Tap "INICIAR RUTA"
+activate detail
+
+detail -> provider : iniciarRuta(paqueteId)
+activate provider
+
+provider -> api : POST /paquetes/{id}/iniciar-ruta
+activate api
+
+api -> backend : Request con JWT
+activate backend
+
+backend -> db : UPDATE paquete\nSET estado='en_ruta'
+activate db
+db --> backend : OK
+deactivate db
+
+backend --> api : 200 OK
+deactivate backend
+
+api --> provider : Éxito
+deactivate api
+
+provider -> provider : Actualizar lista local
+provider --> detail : Paquete actualizado
+deactivate provider
+
+detail -> map : Navegar con coordenadas
+deactivate detail
+
+== 2. Ver Ruta en Mapa ==
+
+activate map
+map -> gps : getCurrentPosition()
+activate gps
+gps --> map : Position(lat, lng)
+deactivate gps
+
+map -> map : getRoute() via OSRM
+note right: API gratuita\nsin API key
+
+map --> user : Mostrar mapa con ruta
+user -> map : Tap "REGISTRAR ENTREGA"
+
+map -> camera : Navegar
+deactivate map
+
+== 3. Capturar Foto ==
+
+activate camera
+user -> camera : Tap capturar
+camera -> cam : capturePhoto()
+activate cam
+cam --> camera : foto_base64
+deactivate cam
+
+camera --> user : Mostrar preview
+user -> camera : Confirmar foto
+
+camera -> entrega : Navegar con foto
+deactivate camera
+
+== 4. Registrar Entrega ==
+
+activate entrega
+entrega -> gps : getCurrentPosition()
+activate gps
+gps --> entrega : Position(lat, lng, precision)
+deactivate gps
+
+user -> entrega : Llenar datos y confirmar
+
+entrega -> provider : registrarEntrega(...)
+activate provider
+
+provider -> api : POST /paquetes/{id}/registrar-entrega
+activate api
+
+note right of api
+  Body:
+  - latitud, longitud
+  - precision_gps
+  - foto_base64
+  - recibio_nombre
+  - estado_entrega
+  - notas
+end note
+
+api -> backend : Request con datos
+activate backend
+
+backend -> db : INSERT INTO entregas
+activate db
+db --> backend : OK
+deactivate db
+
+backend -> db : UPDATE paquete\nSET estado='entregado',\nfecha_entrega=NOW()
+activate db
+db --> backend : OK
+deactivate db
+
+backend --> api : 200 OK {entrega}
+deactivate backend
+
+api --> provider : Entrega registrada
+deactivate api
+
+provider -> provider : Actualizar lista
+provider --> entrega : Éxito
+deactivate provider
+
+entrega --> user : Mostrar confirmación\nVolver a HomeScreen
+deactivate entrega
+
+@enduml

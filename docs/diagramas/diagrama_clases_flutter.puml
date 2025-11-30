@@ -1,0 +1,268 @@
+@startuml Diagrama de Clases - Flutter App Paquexpress
+
+!theme plain
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+
+title Diagrama de Clases - Aplicación Flutter Paquexpress
+
+' ========== MODELOS ==========
+package "Models" #LightBlue {
+    class Usuario {
+        +int id
+        +String username
+        +String email
+        +String nombreCompleto
+        +String? telefono
+        --
+        +Usuario.fromJson(Map json)
+        +Map<String, dynamic> toJson()
+    }
+
+    class Paquete {
+        +int id
+        +String codigoPaquete
+        +int agenteId
+        +String destinatarioNombre
+        +String? destinatarioTelefono
+        +String direccionCalle
+        +String? direccionNumero
+        +String? direccionColonia
+        +String? direccionCiudad
+        +String? direccionCp
+        +String? direccionReferencias
+        +double? destinoLatitud
+        +double? destinoLongitud
+        +String estado
+        +DateTime? fechaAsignacion
+        +DateTime? fechaEntrega
+        +String? notas
+        --
+        +String get direccionCompleta
+        +bool get tieneCoordenadasDestino
+        +Paquete.fromJson(Map json)
+        +Map<String, dynamic> toJson()
+    }
+
+    class Entrega {
+        +int id
+        +int paqueteId
+        +int agenteId
+        +double latitudEntrega
+        +double longitudEntrega
+        +double? precisionGps
+        +String? fotoBase64
+        +String? recibioNombre
+        +String estadoEntrega
+        +String? motivoFallo
+        +String? notas
+        +DateTime fechaRegistro
+        --
+        +Entrega.fromJson(Map json)
+        +Map<String, dynamic> toJson()
+    }
+}
+
+' ========== PROVIDERS ==========
+package "Providers" #LightGreen {
+    class AuthProvider {
+        -Usuario? _usuario
+        -String? _token
+        -bool _isLoading
+        -String? _error
+        --
+        +Usuario? get usuario
+        +String? get token
+        +bool get isAuthenticated
+        +bool get isLoading
+        +String? get error
+        --
+        +Future<void> _loadSavedSession()
+        +Future<bool> login(String username, String password)
+        +Future<void> logout()
+        -Future<void> _clearSession()
+    }
+
+    class PaquetesProvider {
+        -List<Paquete> _paquetes
+        -bool _isLoading
+        -String? _error
+        --
+        +List<Paquete> get paquetes
+        +List<Paquete> get paquetesPendientes
+        +List<Paquete> get paquetesEnRuta
+        +List<Paquete> get paquetesEntregados
+        +bool get isLoading
+        +String? get error
+        --
+        +Future<void> loadPaquetes()
+        +Future<void> iniciarRuta(int paqueteId)
+        +Future<bool> registrarEntrega(...)
+        +void clear()
+    }
+}
+
+' ========== SERVICES ==========
+package "Services" #LightYellow {
+    class ApiService <<Singleton>> {
+        -String? _token
+        --
+        +void setToken(String token)
+        +void clearToken()
+        -Map<String, String> get _headers
+        --
+        +Future<Map> login(String username, String password)
+        +Future<void> logout()
+        +Future<Map> getCurrentUser()
+        +Future<bool> validateToken()
+        +Future<List<Map>> getMisPaquetes()
+        +Future<Map> getPaquete(int id)
+        +Future<void> iniciarRuta(int paqueteId)
+        +Future<Map> registrarEntrega(...)
+    }
+
+    class LocationService <<Singleton>> {
+        --
+        +Future<bool> checkAndRequestPermission()
+        +Future<Position?> getCurrentPosition()
+        +Stream<Position> getPositionStream()
+        +double calculateDistance(lat1, lon1, lat2, lon2)
+    }
+
+    class CameraService <<Singleton>> {
+        -ImagePicker _picker
+        --
+        +Future<String?> capturePhoto()
+        +Future<String?> pickFromGallery()
+        -Future<String> _imageToBase64(XFile image)
+    }
+
+    class RouteService <<Singleton>> {
+        --
+        +Future<RouteResult?> getRoute(LatLng origin, LatLng destination)
+        -List<LatLng> _parseCoordinates(List coords)
+        -List<RouteStep> _parseSteps(List steps)
+    }
+
+    class RouteResult {
+        +List<LatLng> points
+        +double distanceMeters
+        +double durationSeconds
+        +List<RouteStep> steps
+        --
+        +String get distanceFormatted
+        +String get durationFormatted
+    }
+
+    class RouteStep {
+        +String instruction
+        +double distance
+        +double duration
+        +String streetName
+        --
+        +String get distanceFormatted
+    }
+}
+
+' ========== SCREENS ==========
+package "Screens" #LightPink {
+    class SplashScreen {
+        --
+        +void _checkAuth()
+    }
+
+    class LoginScreen {
+        -TextEditingController _usernameController
+        -TextEditingController _passwordController
+        -bool _isPasswordVisible
+        --
+        +void _login()
+    }
+
+    class HomeScreen {
+        -TabController _tabController
+        --
+        +Future<void> _loadPaquetes()
+        +Future<void> _logout()
+        +Widget _buildPaquetesList(String estado)
+    }
+
+    class PaqueteDetailScreen {
+        --
+        +void _iniciarRuta()
+        +void _verMapa()
+        +void _registrarEntrega()
+    }
+
+    class MapScreen {
+        -MapController _mapController
+        -LatLng? _currentLocation
+        -List<LatLng> _routePoints
+        -RouteResult? _routeResult
+        --
+        +Future<void> _obtenerUbicacionActual()
+        +Future<void> _calcularRuta()
+        +void _mostrarOpcionesNavegacion()
+        +void _abrirGoogleMaps()
+        +void _abrirWaze()
+    }
+
+    class CameraScreen {
+        -String? _capturedPhoto
+        --
+        +Future<void> _capturePhoto()
+    }
+
+    class EntregaScreen {
+        -String? _fotoBase64
+        -Position? _ubicacion
+        --
+        +Future<void> _registrarEntrega()
+    }
+
+    class HistorialScreen {
+        --
+        +Future<void> _loadHistorial()
+    }
+}
+
+' ========== RELACIONES ==========
+
+' Providers usan Services
+AuthProvider --> ApiService : usa
+PaquetesProvider --> ApiService : usa
+
+' Screens usan Providers
+LoginScreen --> AuthProvider : usa
+HomeScreen --> AuthProvider : usa
+HomeScreen --> PaquetesProvider : usa
+PaqueteDetailScreen --> PaquetesProvider : usa
+EntregaScreen --> PaquetesProvider : usa
+
+' Screens usan Services
+MapScreen --> LocationService : usa
+MapScreen --> RouteService : usa
+CameraScreen --> CameraService : usa
+EntregaScreen --> LocationService : usa
+EntregaScreen --> CameraService : usa
+
+' Providers usan Models
+AuthProvider --> Usuario : gestiona
+PaquetesProvider --> Paquete : gestiona
+PaquetesProvider --> Entrega : crea
+
+' RouteService retorna RouteResult
+RouteService --> RouteResult : retorna
+RouteResult --> RouteStep : contiene
+
+' Navegación entre screens
+SplashScreen ..> LoginScreen : navega
+SplashScreen ..> HomeScreen : navega
+LoginScreen ..> HomeScreen : navega
+HomeScreen ..> PaqueteDetailScreen : navega
+PaqueteDetailScreen ..> MapScreen : navega
+PaqueteDetailScreen ..> CameraScreen : navega
+CameraScreen ..> EntregaScreen : navega
+HomeScreen ..> HistorialScreen : navega
+
+@enduml

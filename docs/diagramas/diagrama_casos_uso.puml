@@ -1,0 +1,109 @@
+@startuml Diagrama de Casos de Uso - Paquexpress
+
+!theme plain
+left to right direction
+
+title Casos de Uso - Sistema Paquexpress
+
+' ========== ACTORES ==========
+actor "Agente de Entrega" as agente
+actor "Sistema GPS" as gps
+actor "Cámara" as camara
+actor "API OSRM" as osrm
+actor "Google Maps/Waze" as nav
+
+' ========== SISTEMA ==========
+rectangle "Sistema Paquexpress" {
+    
+    ' --- Autenticación ---
+    package "Autenticación" {
+        usecase "Iniciar Sesión" as UC1
+        usecase "Cerrar Sesión" as UC2
+        usecase "Validar Token" as UC3
+        usecase "Cambiar Contraseña" as UC4
+    }
+    
+    ' --- Gestión de Paquetes ---
+    package "Gestión de Paquetes" {
+        usecase "Ver Lista de Paquetes\nAsignados" as UC5
+        usecase "Ver Detalle de Paquete" as UC6
+        usecase "Iniciar Ruta de Entrega" as UC7
+        usecase "Ver Historial de\nEntregas" as UC8
+    }
+    
+    ' --- Navegación ---
+    package "Navegación y Mapas" {
+        usecase "Ver Ruta en Mapa" as UC9
+        usecase "Obtener Ruta Real\npor Calles" as UC10
+        usecase "Abrir Navegación\nExterna" as UC11
+        usecase "Ver Ubicación Actual" as UC12
+    }
+    
+    ' --- Registro de Entrega ---
+    package "Registro de Entrega" {
+        usecase "Capturar Foto de\nEvidencia" as UC13
+        usecase "Obtener Ubicación GPS" as UC14
+        usecase "Registrar Entrega\nExitosa" as UC15
+        usecase "Registrar Entrega\nFallida" as UC16
+    }
+}
+
+' ========== RELACIONES AGENTE ==========
+agente --> UC1
+agente --> UC2
+agente --> UC4
+agente --> UC5
+agente --> UC6
+agente --> UC7
+agente --> UC8
+agente --> UC9
+agente --> UC11
+agente --> UC13
+agente --> UC15
+agente --> UC16
+
+' ========== RELACIONES SISTEMA GPS ==========
+gps --> UC12
+gps --> UC14
+
+' ========== RELACIONES CÁMARA ==========
+camara --> UC13
+
+' ========== RELACIONES OSRM ==========
+osrm --> UC10
+
+' ========== RELACIONES NAV ==========
+nav --> UC11
+
+' ========== INCLUDES Y EXTENDS ==========
+UC1 ..> UC3 : <<include>>
+UC5 ..> UC3 : <<include>>
+UC9 ..> UC10 : <<include>>
+UC9 ..> UC12 : <<include>>
+UC15 ..> UC13 : <<include>>
+UC15 ..> UC14 : <<include>>
+UC16 ..> UC14 : <<include>>
+UC16 ..> UC13 : <<extend>>
+
+' ========== NOTAS ==========
+note right of UC1
+  Credenciales validadas
+  contra BD MySQL
+  Token JWT generado
+end note
+
+note right of UC10
+  OSRM: API gratuita
+  Sin API key requerido
+  Rutas reales por calles
+end note
+
+note right of UC15
+  Guarda en BD:
+  - Foto Base64
+  - Coordenadas GPS
+  - Timestamp
+  - Quien recibió
+end note
+
+@enduml

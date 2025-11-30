@@ -1,0 +1,225 @@
+@startuml Diagrama de Clases - Backend FastAPI Paquexpress
+
+!theme plain
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+
+title Diagrama de Clases - Backend FastAPI Paquexpress
+
+' ========== MODELOS ORM (SQLAlchemy) ==========
+package "Models (ORM)" #LightBlue {
+    class Agente {
+        +int id <<PK>>
+        +String username <<UNIQUE>>
+        +String password_hash
+        +String email <<UNIQUE>>
+        +String nombre_completo
+        +String telefono
+        +bool activo
+        +DateTime fecha_registro
+        +DateTime ultimo_acceso
+        --
+        +relationship sesiones
+        +relationship paquetes
+        +relationship entregas
+    }
+
+    class Sesion {
+        +int id <<PK>>
+        +int agente_id <<FK>>
+        +String token
+        +String dispositivo
+        +String ip_address
+        +DateTime fecha_creacion
+        +DateTime fecha_expiracion
+        +bool activa
+        --
+        +relationship agente
+    }
+
+    class Paquete {
+        +int id <<PK>>
+        +String codigo_paquete <<UNIQUE>>
+        +int agente_id <<FK>>
+        +String destinatario_nombre
+        +String destinatario_telefono
+        +String direccion_calle
+        +String direccion_numero
+        +String direccion_colonia
+        +String direccion_ciudad
+        +String direccion_cp
+        +String direccion_referencias
+        +Decimal destino_latitud
+        +Decimal destino_longitud
+        +Enum estado
+        +DateTime fecha_asignacion
+        +DateTime fecha_entrega
+        +String notas
+        +DateTime created_at
+        +DateTime updated_at
+        --
+        +relationship agente
+        +relationship entrega
+    }
+
+    class Entrega {
+        +int id <<PK>>
+        +int paquete_id <<FK, UNIQUE>>
+        +int agente_id <<FK>>
+        +Decimal latitud_entrega
+        +Decimal longitud_entrega
+        +Decimal precision_gps
+        +Text foto_evidencia
+        +String recibio_nombre
+        +Enum estado_entrega
+        +String motivo_fallo
+        +String notas
+        +DateTime fecha_registro
+        --
+        +relationship paquete
+        +relationship agente
+    }
+}
+
+' ========== SCHEMAS (Pydantic) ==========
+package "Schemas (Pydantic)" #LightGreen {
+    class LoginRequest {
+        +str username
+        +str password
+    }
+
+    class TokenResponse {
+        +str access_token
+        +str token_type
+        +int agente_id
+        +str nombre
+        +int expires_in
+    }
+
+    class PaqueteResponse {
+        +int id
+        +str codigo_paquete
+        +str destinatario_nombre
+        +str destinatario_telefono
+        +str direccion_calle
+        +str direccion_numero
+        +str direccion_colonia
+        +str direccion_ciudad
+        +str direccion_cp
+        +str direccion_referencias
+        +float destino_latitud
+        +float destino_longitud
+        +str estado
+        +datetime fecha_asignacion
+        +datetime fecha_entrega
+    }
+
+    class RegistrarEntregaRequest {
+        +float latitud
+        +float longitud
+        +float precision_gps
+        +str foto_base64
+        +str recibio_nombre
+        +str estado_entrega
+        +str motivo_fallo
+        +str notas
+    }
+
+    class MessageResponse {
+        +str message
+    }
+
+    class ChangePasswordRequest {
+        +str password_actual
+        +str password_nuevo
+    }
+}
+
+' ========== ROUTERS ==========
+package "Routers" #LightYellow {
+    class AuthRouter <<Router>> {
+        --
+        +POST /login
+        +POST /logout
+        +GET /me
+        +POST /validate-token
+        +POST /change-password
+    }
+
+    class PaquetesRouter <<Router>> {
+        --
+        +GET /mis-paquetes
+        +GET /{id}
+        +POST /{id}/iniciar-ruta
+        +POST /{id}/registrar-entrega
+        +GET /historial
+    }
+}
+
+' ========== SECURITY ==========
+package "Security" #LightCoral {
+    class Security <<Module>> {
+        +str SECRET_KEY
+        +str ALGORITHM
+        +int ACCESS_TOKEN_EXPIRE_MINUTES
+        --
+        +bool verify_password(plain, hashed)
+        +str get_password_hash(password)
+        +str create_access_token(data, expires)
+        +dict decode_token(token)
+        +Agente get_current_user(credentials, db)
+    }
+}
+
+' ========== DATABASE ==========
+package "Database" #LightGray {
+    class Database <<Module>> {
+        +str DATABASE_URL
+        +Engine engine
+        +SessionLocal sessionmaker
+        +Base declarative_base
+        --
+        +Generator get_db()
+    }
+}
+
+' ========== MAIN APP ==========
+class FastAPIApp <<Application>> {
+    +str title
+    +str version
+    +CORSMiddleware cors
+    --
+    +include_router(auth)
+    +include_router(paquetes)
+}
+
+' ========== RELACIONES ORM ==========
+Agente "1" --> "*" Sesion : tiene
+Agente "1" --> "*" Paquete : asignado
+Agente "1" --> "*" Entrega : realiza
+Paquete "1" --> "0..1" Entrega : tiene
+
+' ========== RELACIONES ROUTERS ==========
+AuthRouter --> Security : usa
+AuthRouter --> Agente : gestiona
+AuthRouter --> Sesion : gestiona
+
+PaquetesRouter --> Security : usa
+PaquetesRouter --> Paquete : gestiona
+PaquetesRouter --> Entrega : gestiona
+
+' ========== RELACIONES SCHEMAS ==========
+AuthRouter ..> LoginRequest : recibe
+AuthRouter ..> TokenResponse : retorna
+AuthRouter ..> MessageResponse : retorna
+
+PaquetesRouter ..> PaqueteResponse : retorna
+PaquetesRouter ..> RegistrarEntregaRequest : recibe
+PaquetesRouter ..> MessageResponse : retorna
+
+' ========== APP INCLUYE ROUTERS ==========
+FastAPIApp --> AuthRouter : incluye
+FastAPIApp --> PaquetesRouter : incluye
+FastAPIApp --> Database : usa
+
+@enduml

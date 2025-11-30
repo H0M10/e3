@@ -1,0 +1,114 @@
+@startuml Diagrama Entidad-Relación - Base de Datos Paquexpress
+
+!theme plain
+skinparam linetype ortho
+
+title Modelo de Base de Datos - Paquexpress MySQL
+
+' ========== ENTIDADES ==========
+
+entity "agentes" as agentes {
+    *id : INT <<PK, AUTO_INCREMENT>>
+    --
+    *username : VARCHAR(50) <<UNIQUE, NOT NULL>>
+    *password_hash : VARCHAR(255) <<NOT NULL>>
+    email : VARCHAR(100) <<UNIQUE>>
+    *nombre_completo : VARCHAR(100) <<NOT NULL>>
+    telefono : VARCHAR(20)
+    activo : BOOLEAN = TRUE
+    fecha_registro : DATETIME = NOW()
+    ultimo_acceso : DATETIME
+}
+
+entity "sesiones" as sesiones {
+    *id : INT <<PK, AUTO_INCREMENT>>
+    --
+    *agente_id : INT <<FK, NOT NULL>>
+    *token : TEXT <<NOT NULL>>
+    dispositivo : VARCHAR(255)
+    ip_address : VARCHAR(45)
+    fecha_creacion : DATETIME = NOW()
+    *fecha_expiracion : DATETIME <<NOT NULL>>
+    activa : BOOLEAN = TRUE
+}
+
+entity "paquetes" as paquetes {
+    *id : INT <<PK, AUTO_INCREMENT>>
+    --
+    *codigo_paquete : VARCHAR(20) <<UNIQUE, NOT NULL>>
+    agente_id : INT <<FK>>
+    *destinatario_nombre : VARCHAR(100) <<NOT NULL>>
+    destinatario_telefono : VARCHAR(20)
+    *direccion_calle : VARCHAR(200) <<NOT NULL>>
+    direccion_numero : VARCHAR(20)
+    direccion_colonia : VARCHAR(100)
+    direccion_ciudad : VARCHAR(100)
+    direccion_cp : VARCHAR(10)
+    direccion_referencias : TEXT
+    destino_latitud : DECIMAL(10,8)
+    destino_longitud : DECIMAL(11,8)
+    *estado : ENUM('pendiente','en_ruta','entregado','no_entregado') = 'pendiente'
+    fecha_asignacion : DATETIME
+    fecha_entrega : DATETIME
+    notas : TEXT
+    created_at : DATETIME = NOW()
+    updated_at : DATETIME ON UPDATE NOW()
+}
+
+entity "entregas" as entregas {
+    *id : INT <<PK, AUTO_INCREMENT>>
+    --
+    *paquete_id : INT <<FK, UNIQUE, NOT NULL>>
+    *agente_id : INT <<FK, NOT NULL>>
+    *latitud_entrega : DECIMAL(10,8) <<NOT NULL>>
+    *longitud_entrega : DECIMAL(11,8) <<NOT NULL>>
+    precision_gps : DECIMAL(10,2)
+    foto_evidencia : LONGTEXT
+    recibio_nombre : VARCHAR(100)
+    estado_entrega : ENUM('exitosa','fallida','parcial') = 'exitosa'
+    motivo_fallo : TEXT
+    notas : TEXT
+    fecha_registro : DATETIME = NOW()
+}
+
+' ========== RELACIONES ==========
+
+agentes ||--o{ sesiones : "tiene"
+agentes ||--o{ paquetes : "asignado a"
+agentes ||--o{ entregas : "realiza"
+paquetes ||--o| entregas : "tiene"
+
+' ========== NOTAS ==========
+
+note right of agentes
+  **Tabla de Agentes/Repartidores**
+  - password_hash usa bcrypt (12 rounds)
+  - activo permite deshabilitar usuarios
+  - ultimo_acceso se actualiza en cada login
+end note
+
+note right of sesiones
+  **Control de Sesiones**
+  - Una sola sesión activa por agente
+  - Token JWT almacenado para validación
+  - Guarda IP y dispositivo para auditoría
+  - Se invalida al hacer logout
+end note
+
+note left of paquetes
+  **Paquetes a Entregar**
+  - codigo_paquete: formato PKG-YYYY-XXX
+  - Coordenadas GPS del destino
+  - Estados: pendiente → en_ruta → entregado
+  - Timestamps automáticos
+end note
+
+note left of entregas
+  **Registro de Entregas**
+  - GPS capturado al momento de entrega
+  - Foto en Base64 como evidencia
+  - Relación 1:1 con paquete
+  - Permite registrar entregas fallidas
+end note
+
+@enduml
